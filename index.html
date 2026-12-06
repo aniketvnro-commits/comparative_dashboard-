@@ -16,15 +16,15 @@ body{background:linear-gradient(150deg,#edf4ff 0%,#f8f4ff 48%,#fff8ef 100%);back
 <div class="sectionhead"><h2>02 / Sales trajectory</h2><span class="muted">Values displayed in ₹ lakh · exact rupees on hover and in the statement</span></div><div class="charts"><section class="panel"><div class="charthead"><div><h3>Daily sales</h3><div class="muted">Reported revenue by festival day</div></div></div><div class="legend"><span><i class="swatch" style="background:#275ddc"></i>2025</span><span><i class="swatch" style="background:#d97706"></i>2026</span></div><div id="daily" class="viz"></div><p class="note">Values above each bar are in ₹ lakh. Hover for exact rupee amounts. Days awaiting sales appear as gaps.</p></section><section class="panel"><div class="charthead"><div><h3>Cumulative sales</h3><div class="muted">Reported sales accumulated over event days</div></div></div><div class="legend"><span><i class="swatch" style="background:#275ddc"></i>2025</span><span><i class="swatch" style="background:#d97706"></i>2026</span></div><div id="cumulative" class="viz"></div><p class="note">Point labels show cumulative ₹ lakh. Gaps indicate unreported days; hover over points for exact rupee amounts.</p></section></div>
 <div class="sectionhead"><h2>03 / Category-wise performance</h2><span class="muted">Reported totals across the selected period</span></div><section class="panel"><div class="tablewrap"><table><thead><tr><th>Category</th><th>2025 reported</th><th>2026 reported</th><th>Sales change</th><th>Change (%)</th></tr></thead><tbody id="categories"></tbody></table></div><p class="note">Each year includes all sales reported for that category in the selected period.</p></section>
 <div class="sectionhead"><h2>04 / Operational insights</h2><span class="muted">Based on reported sales</span></div><div class="insights" id="insights"></div>
-<div class="sectionhead"><h2>05 / Day-wise comparative statement</h2><span class="muted">All values in INR</span></div><section class="panel"><div class="tablewrap"><table><thead><tr><th rowspan="2" style="vertical-align:middle">Event day</th><th colspan="3">Sunder Nursery 2025</th><th colspan="3" class="y26">Sunder Nursery 2026</th><th rowspan="2" style="vertical-align:middle">Daily change (%)</th></tr><tr><th>Live Food</th><th>Natural Food</th><th>Reported total</th><th class="y26">Live Food</th><th class="y26">Natural Food</th><th class="y26">Reported total</th></tr></thead><tbody id="days"></tbody><tfoot id="dayTotal"></tfoot></table></div><p class="note">The total row compares all sales reported for each year. Daily percentage change is shown when both years have a daily total and the 2025 total is above zero. A dash marks a pending entry. A Natural Food formula returning zero while Live Food is blank is pending for that day.</p></section>
+<div class="sectionhead"><h2>05 / Day-wise comparative statement</h2><span class="muted">All values in INR</span></div><section class="panel"><div class="tablewrap"><table><thead><tr><th rowspan="2" style="vertical-align:middle">Event day</th><th colspan="3">Sunder Nursery 2025</th><th colspan="3" class="y26">Sunder Nursery 2026</th><th rowspan="2" style="vertical-align:middle">Daily change (₹)</th><th rowspan="2">Same-day growth</th><th rowspan="2">Cumulative growth</th></tr><tr><th>Live Food</th><th>Natural Food</th><th>Reported total</th><th class="y26">Live Food</th><th class="y26">Natural Food</th><th class="y26">Reported total</th></tr></thead><tbody id="days"></tbody><tfoot id="dayTotal"></tfoot></table></div><p class="note">Same-day growth compares daily sales with the same day in 2025. Cumulative growth compares each year’s sales from Day 1 through the row shown. From Day 12 onward, the 2025 cumulative base is the full 2025 festival total. Pending means 2026 sales have yet to be reported.</p></section>
 </main>
 <script>
 'use strict';
 const CSV='https://docs.google.com/spreadsheets/d/e/2PACX-1vT7G37Zp4JxFITsFfpj4zB5Td2Y1qoDIz6qgSbBecwF_w9gvZX7Xqy1cmDtO2JMWXKWzgo3_YaG8tEd/pub?gid=0&single=true&output=csv';
 const $=id=>document.getElementById(id), fmt=v=>v===null?'—':'₹'+v.toLocaleString('en-IN',{maximumFractionDigits:2}), plain=v=>v.toLocaleString('en-IN',{maximumFractionDigits:2}), short=v=>v===null?'—':Math.abs(v)>=1e7?'₹'+(v/1e7).toFixed(2)+' Cr':Math.abs(v)>=1e5?'₹'+(v/1e5).toFixed(2)+' L':fmt(v), pct=v=>v===null?'—':(v>0?'+':'')+v.toFixed(1)+'%', tone=v=>v===null?'na':v>0?'positive':v<0?'negative':'';
 // Helper Sheet (gid 0), checked on 6 December 2026. Empty cells stay unreported.
-const snapshotCSV = `DAY,Sunder Nursery 2025,,Sunder Nursery 2026,
-,Live Food,Natural Food,Live Food,Natural Food
+const snapshotCSV = `DAY,Sunder Nursery 2025,,Sunder Nursery 2026
+,Live Food ,Natural Food ,Live Food ,Natural Food
 1,471595,58347,865500,392254
 2,1188905,154830,2702700,846542
 3,668490,82146,1120450,440381
@@ -36,13 +36,13 @@ const snapshotCSV = `DAY,Sunder Nursery 2025,,Sunder Nursery 2026,
 9,5620850,287458,4858350,1406388
 10,3056975,198642,1395950,484420
 11,2515628,139375,1130690,508631
-12,,,1627590,606016
-13,,,1564400,693194
-14,,,1923710,685703
-15,,,4282570,1306534
-16,,,,0
-17,,,,0
-18,,,,0
+12,0,0,1627590,606016
+13,0,0,1564400,693194
+14,0,0,1923710,685703
+15,0,0,4282570,1306534
+16,0,0,,0
+17,0,0,,0
+18,0,0,,0
 TOTAL,25862554,1862448,31866060,10828555`;
 const directCSV = 'https://docs.google.com/spreadsheets/d/1avoJ-bNXYTWmXQEM4wtbcJM4Ko9SexcdGCTFIoJkwaA/export?format=csv&gid=0';
 const cacheKey = 'sunder-nursery-sales:2026-12-06:gid0';
@@ -83,7 +83,24 @@ $('categories').innerHTML=[[0,'Live Food'],[1,'Natural Food']].map(([i,name]) =>
 const peak=(rs,y)=>rs.length?rs.reduce((p,r)=>value(r,y,ix)>value(p,y,ix)?r:p):null, pa=peak(ar,'a'),pb=peak(br,'b');
 const insight=(title,val,desc)=>`<article class="panel insight"><small>${title}</small><strong>${val}</strong><p>${desc}</p></article>`;
 $('insights').innerHTML=insight('2025 average per reporting day',ar.length?short(a/ar.length):'—',ar.length?fmt(a/ar.length)+' per reporting day':'No reported sales')+insight('2025 peak sales day',pa?'Day '+pa.day+' · '+short(value(pa,'a',ix)):'—',pa?fmt(value(pa,'a',ix))+' in reported sales':'No reported sales')+insight('2026 peak sales day',pb?'Day '+pb.day+' · '+short(value(pb,'b',ix)):'—',pb?fmt(value(pb,'b',ix))+' in reported sales':'Awaiting reported data')+insight('2026 average per reporting day',br.length?short(b/br.length):'—',br.length?fmt(b/br.length)+' per reporting day':'Calculated only from days with reported sales');
-const cell=v=>`<td class="${v===null?'na':''}">${fmt(v)}</td>`;const all=[0,1];$('days').innerHTML=rows.map(r=>{let q=change(value(r,'a',all),value(r,'b',all));return `<tr><td><b>Day ${r.day}</b></td>${cell(r.a[0])}${cell(r.a[1])}${cell(value(r,'a',all))}${cell(r.b[0])}${cell(r.b[1])}${cell(value(r,'b',all))}<td class="${tone(q.growth)}">${pct(q.growth)}</td></tr>`}).join('');$('dayTotal').innerHTML=`<tr><td>Reported total</td>${cell(total(rows,'a',[0]))}${cell(total(rows,'a',[1]))}${cell(total(rows,'a',all))}${cell(total(rows,'b',[0]))}${cell(total(rows,'b',[1]))}${cell(total(rows,'b',all))}<td class="${tone(c.growth)}">${pct(c.growth)}</td></tr>`;
+const cell = amount => `<td class="${amount === null ? 'na' : ''}">${fmt(amount)}</td>`;
+const growthCell = (growth, reason) =>
+  `<td class="${tone(growth)}">${growth === null ? reason : pct(growth)}</td>`;
+let cumulative2025 = null, cumulative2026 = null;
+$('days').innerHTML = rows.map(row => {
+  const prior = value(row, 'a', ix), current = value(row, 'b', ix);
+  cumulative2025 = sum([cumulative2025, prior]);
+  cumulative2026 = sum([cumulative2026, current]);
+  const daily = change(prior, current);
+  const running = current === null ? null : change(cumulative2025, cumulative2026).growth;
+  const dailyReason = current === null ? 'Pending' : prior === null ? 'No 2025 entry' :
+    prior === 0 ? '₹0 base' : 'No positive base';
+  const dailyAmounts = [...row.a, prior, ...row.b, current, daily.delta];
+  return `<tr><td><b>Day ${row.day}</b></td>${dailyAmounts.map(cell).join('')}${growthCell(daily.growth, dailyReason)}${growthCell(running, current === null ? 'Pending' : 'No positive base')}</tr>`;
+}).join('');
+const periodAmounts = [total(rows,'a',[0]), total(rows,'a',[1]), a,
+  total(rows,'b',[0]), total(rows,'b',[1]), b, c.delta];
+$('dayTotal').innerHTML = `<tr><td>Reported total</td>${periodAmounts.map(cell).join('')}<td></td>${growthCell(c.growth, b === null ? 'Pending' : 'No positive base')}</tr>`;
 const checks=totals.map((t,i)=>{const actual=total(data,i<2?'a':'b',[i%2]);return t!==null&&actual!==null&&Math.abs(t-actual)>0.01?`${i<2?'2025':'2026'} ${i%2?'Natural Food':'Live Food'} total differs from daily sum by ${fmt(Math.abs(t-actual))}.`:null}).filter(Boolean);if(warnings.length||checks.length)console.warn('Data validation:',...warnings,...checks);
 }
 function chart(id,rows,ix,cumulative){const w=Math.max(850,rows.length*72+92),h=345,L=68,R=24,T=40,B=42,ph=h-T-B,pw=w-L-R;const series=['a','b'].map(y=>{let acc=0;return rows.map(r=>{let v=value(r,y,ix);if(v===null)return null;acc+=v;return cumulative?acc:v})});const values=series.flat().filter(v=>v!==null), high=Math.max(0,...values),low=Math.min(0,...values);const scale=Math.max(high-low,1e5);const step=10**Math.floor(Math.log10(scale/4));const mult=[1,2,2.5,5,10].find(m=>m*step>=scale/4)||10;const tick=mult*step;const top=Math.max(tick,Math.ceil(high/tick)*tick),bottom=Math.min(0,Math.floor(low/tick)*tick);const y=v=>T+(top-v)/(top-bottom)*ph;const dx=pw/Math.max(rows.length,1),x=i=>L+dx*(i+.5),lak=v=>(v/1e5).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}),colors=['#275ddc','#d97706'];let svg=`<svg role="img" aria-label="${cumulative?'Cumulative':'Daily'} reported sales in lakh" viewBox="0 0 ${w} ${h}" style="min-width:${Math.max(760,w)}px">`;for(let t=bottom;t<=top+tick/100;t+=tick){svg+=`<line x1="${L}" x2="${w-R}" y1="${y(t)}" y2="${y(t)}" stroke="#dce5e9"/><text x="${L-8}" y="${y(t)+4}" text-anchor="end" fill="#627281" font-size="11">${+(t/1e5).toFixed(2)}</text>`}rows.forEach((r,i)=>{svg+=`<text x="${x(i)}" y="${h-13}" text-anchor="middle" fill="#627281" font-size="10">${r.day}</text>`});if(!values.length)svg+=`<text x="${w/2}" y="${h/2}" text-anchor="middle" fill="#627281" font-size="15">No reported sales</text>`;series.forEach((s,j)=>{if(cumulative){let seg=[];const flush=()=>{if(seg.length>1)svg+=`<polyline points="${seg.join(' ')}" fill="none" stroke="${colors[j]}" stroke-width="2.8" stroke-linejoin="round"/>`;seg=[]};s.forEach((v,i)=>{if(v===null){flush();return}seg.push(`${x(i)},${y(v)}`)});flush();s.forEach((v,i)=>{if(v===null)return;let cy=y(v),other=series[1-j][i],close=other!==null&&Math.abs(y(other)-cy)<34,below=close?(cy>y(other)||(cy===y(other)&&j===1)):j===1;let ly=below?cy+19:cy-10;svg+=`<circle cx="${x(i)}" cy="${cy}" r="4.5" fill="${colors[j]}" stroke="white" stroke-width="1.5"><title>${2025+j} Day ${rows[i].day}: ${fmt(v)}</title></circle><text x="${x(i)}" y="${ly}" text-anchor="middle" fill="${colors[j]}" font-size="11" font-weight="700" paint-order="stroke" stroke="white" stroke-width="3">${lak(v)}</text>`})}else{let bw=Math.min(26,dx*.34);s.forEach((v,i)=>{if(v===null)return;let base=y(0),bx=x(i)+(j?2:-bw-2),cx=bx+bw/2,ly=v<0?y(v)+13:y(v)-7;svg+=`<rect x="${bx}" y="${Math.min(y(v),base)-(v===0?1:0)}" width="${bw}" height="${Math.max(1,Math.abs(y(v)-base))}" fill="${colors[j]}" rx="3"><title>${2025+j} Day ${rows[i].day}: ${fmt(v)}</title></rect><text x="${cx}" y="${ly}" text-anchor="middle" fill="${colors[j]}" font-size="9.4" font-weight="700" paint-order="stroke" stroke="white" stroke-width="2.5">${lak(v)}</text>`})}});$(id).innerHTML=svg+'</svg>'}
