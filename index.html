@@ -118,7 +118,7 @@ for (const [id, content] of Object.entries(rendered)) {
 }
 const checks=totals.map((t,i)=>{const actual=total(data,i<2?'a':'b',[i%2]);return t!==null&&actual!==null&&Math.abs(t-actual)>0.01?`${i<2?'2025':'2026'} ${i%2?'Natural Food':'Live Food'} total differs from daily sum by ${fmt(Math.abs(t-actual))}.`:null}).filter(Boolean);if(warnings.length||checks.length)console.warn('Data validation:',...warnings,...checks);
 }
-function chart(rows,ix,cumulative,window=null){
+function chart(rows,ix,cumulative,forPdf=false){
   const allSeries=['a','b'].map(year=>{
     let running=0;
     return rows.map(row=>{
@@ -128,10 +128,9 @@ function chart(rows,ix,cumulative,window=null){
       return cumulative?running:v;
     });
   });
-  const series=window?allSeries.map(year=>year.slice(window.start,window.end)):allSeries;
-  if(window) rows=rows.slice(window.start,window.end);
-  const w=Math.max(850,rows.length*72+92),h=window?window.height:345,L=68,R=24,T=40,B=42,ph=h-T-B,pw=w-L-R;
-  const values=series.flat().filter(v=>v!==null), high=Math.max(0,...allSeries.flat()),low=Math.min(0,...allSeries.flat());const scale=Math.max(high-low,1e5);const step=10**Math.floor(Math.log10(scale/4));const mult=[1,2,2.5,5,10].find(m=>m*step>=scale/4)||10;const tick=mult*step;const top=Math.max(tick,Math.ceil(high/tick)*tick),bottom=Math.min(0,Math.floor(low/tick)*tick);const y=v=>T+(top-v)/(top-bottom)*ph;const dx=pw/Math.max(rows.length,1),x=i=>L+dx*(i+.5),lak=v=>(v/1e5).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}),colors=['#275ddc','#d97706'];let svg=`<svg role="img" aria-label="${cumulative?'Cumulative':'Daily'} reported sales in lakh" viewBox="0 0 ${w} ${h}" style="min-width:${Math.max(760,w)}px">`;for(let t=bottom;t<=top+tick/100;t+=tick){svg+=`<line x1="${L}" x2="${w-R}" y1="${y(t)}" y2="${y(t)}" stroke="#dce5e9"/><text x="${L-8}" y="${y(t)+4}" text-anchor="end" fill="#627281" font-size="11">${+(t/1e5).toFixed(2)}</text>`}rows.forEach((r,i)=>{svg+=`<text x="${x(i)}" y="${h-13}" text-anchor="middle" fill="#627281" font-size="10">${r.day}</text>`});if(!values.length)svg+=`<text x="${w/2}" y="${h/2}" text-anchor="middle" fill="#627281" font-size="15">No reported sales</text>`;series.forEach((s,j)=>{if(cumulative){let seg=[];const flush=()=>{if(seg.length>1)svg+=`<polyline points="${seg.join(' ')}" fill="none" stroke="${colors[j]}" stroke-width="2.8" stroke-linejoin="round"/>`;seg=[]};s.forEach((v,i)=>{if(v===null){flush();return}seg.push(`${x(i)},${y(v)}`)});flush();s.forEach((v,i)=>{if(v===null)return;let cy=y(v),other=series[1-j][i],close=other!==null&&Math.abs(y(other)-cy)<34,below=close?(cy>y(other)||(cy===y(other)&&j===1)):j===1;let ly=below?cy+19:cy-10;svg+=`<circle cx="${x(i)}" cy="${cy}" r="4.5" fill="${colors[j]}" stroke="white" stroke-width="1.5"><title>${2025+j} Day ${rows[i].day}: ${fmt(v)}</title></circle><text x="${x(i)}" y="${ly}" text-anchor="middle" fill="${colors[j]}" font-size="11" font-weight="700" paint-order="stroke" stroke="white" stroke-width="3">${lak(v)}</text>`})}else{let bw=Math.min(26,dx*.34);s.forEach((v,i)=>{if(v===null)return;let base=y(0),bx=x(i)+(j?2:-bw-2),cx=bx+bw/2,ly=v<0?y(v)+13:y(v)-7;svg+=`<rect x="${bx}" y="${Math.min(y(v),base)-(v===0?1:0)}" width="${bw}" height="${Math.max(1,Math.abs(y(v)-base))}" fill="${colors[j]}" rx="3"><title>${2025+j} Day ${rows[i].day}: ${fmt(v)}</title></rect><text x="${cx}" y="${ly}" text-anchor="middle" fill="${colors[j]}" font-size="9.4" font-weight="700" paint-order="stroke" stroke="white" stroke-width="2.5">${lak(v)}</text>`})}});return svg+'</svg>'}
+  const series=allSeries;
+  const w=forPdf?1000:Math.max(850,rows.length*72+92),h=forPdf?246:345,L=68,R=24,T=40,B=42,ph=h-T-B,pw=w-L-R;
+  const values=series.flat().filter(v=>v!==null), high=Math.max(0,...allSeries.flat()),low=Math.min(0,...allSeries.flat());const scale=Math.max(high-low,1e5);const step=10**Math.floor(Math.log10(scale/4));const mult=[1,2,2.5,5,10].find(m=>m*step>=scale/4)||10;const tick=mult*step;const top=Math.max(tick,Math.ceil(high/tick)*tick),bottom=Math.min(0,Math.floor(low/tick)*tick);const y=v=>T+(top-v)/(top-bottom)*ph;const dx=pw/Math.max(rows.length,1),x=i=>L+dx*(i+.5),lak=v=>(v/1e5).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}),colors=['#275ddc','#d97706'];let svg=`<svg role="img" aria-label="${cumulative?'Cumulative':'Daily'} reported sales in lakh" viewBox="0 0 ${w} ${h}" style="min-width:${Math.max(760,w)}px">`;for(let t=bottom;t<=top+tick/100;t+=tick){svg+=`<line x1="${L}" x2="${w-R}" y1="${y(t)}" y2="${y(t)}" stroke="#dce5e9"/><text x="${L-8}" y="${y(t)+4}" text-anchor="end" fill="#627281" font-size="11">${+(t/1e5).toFixed(2)}</text>`}rows.forEach((r,i)=>{if(forPdf && i%Math.ceil(rows.length/24)!==0 && i!==rows.length-1)return;svg+=`<text x="${x(i)}" y="${h-13}" text-anchor="middle" fill="#627281" font-size="10">${r.day}</text>`});if(!values.length)svg+=`<text x="${w/2}" y="${h/2}" text-anchor="middle" fill="#627281" font-size="15">No reported sales</text>`;series.forEach((s,j)=>{if(cumulative){let seg=[];const flush=()=>{if(seg.length>1)svg+=`<polyline points="${seg.join(' ')}" fill="none" stroke="${colors[j]}" stroke-width="2.8" stroke-linejoin="round"/>`;seg=[]};s.forEach((v,i)=>{if(v===null){flush();return}seg.push(`${x(i)},${y(v)}`)});flush();s.forEach((v,i)=>{if(v===null)return;let cy=y(v),other=series[1-j][i],close=other!==null&&Math.abs(y(other)-cy)<34,below=forPdf?(other!==null && (cy>y(other)||(cy===y(other)&&j===1))):close?(cy>y(other)||(cy===y(other)&&j===1)):j===1;let ly=below?cy+19:cy-10;svg+=`<circle cx="${x(i)}" cy="${cy}" r="4.5" fill="${colors[j]}" stroke="white" stroke-width="1.5"><title>${2025+j} Day ${rows[i].day}: ${fmt(v)}</title></circle><text x="${x(i)}" y="${ly}" text-anchor="middle" fill="${colors[j]}" font-size="11" font-weight="700" paint-order="stroke" stroke="white" stroke-width="3">${lak(v)}</text>`})}else{let bw=Math.min(26,dx*.34);s.forEach((v,i)=>{if(v===null)return;let base=y(0),bx=x(i)+(j?2:-bw-2),cx=bx+bw/2,ly=v<0?y(v)+13:y(v)-7;svg+=`<rect x="${bx}" y="${Math.min(y(v),base)-(v===0?1:0)}" width="${bw}" height="${Math.max(1,Math.abs(y(v)-base))}" fill="${colors[j]}" rx="3"><title>${2025+j} Day ${rows[i].day}: ${fmt(v)}</title></rect><text x="${cx}" y="${ly}" text-anchor="middle" fill="${colors[j]}" font-size="9.4" font-weight="700" paint-order="stroke" stroke="white" stroke-width="2.5">${lak(v)}</text>`})}});return svg+'</svg>'}
 function parseCSV(s){let rows=[],row=[],field='',quote=false;s=s.replace(/^\uFEFF/,'');for(let i=0;i<s.length;i++){let c=s[i];if(quote){if(c==='"'&&s[i+1]==='"'){field+='"';i++}else if(c==='"')quote=false;else field+=c}else if(c==='"'&&field==='')quote=true;else if(c===','){row.push(field);field=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&s[i+1]==='\n')i++;row.push(field);rows.push(row);row=[];field=''}else field+=c}if(quote)throw Error('Unclosed CSV quote');if(row.length||field)rows.push([...row,field]);return rows}
 const norm=v=>String(v??'').trim().toLowerCase().replace(/\s+/g,' ');
 function money(v){let s=String(v??'').trim();if(!s||/^(?:—|–|-|n\/?a|#n\/a)$/i.test(s))return null;let p=s.replace(/[₹,\s]/g,'').replace(/^\((.+)\)$/,'-$1');if(!/^-?\d+(?:\.\d+)?$/.test(p))throw Error('Invalid sales value: '+s);const n=Number(p);if(!Number.isFinite(n))throw Error('Invalid amount');return n}
@@ -429,6 +428,7 @@ function drawChart(page, svgText, top) {
   const svg = new DOMParser().parseFromString(svgText,'image/svg+xml').documentElement;
   const [, , w] = svg.getAttribute('viewBox').split(' ').map(Number);
   const s = bodyWidth/w;
+  const labels = [];
   for (const mark of svg.children) {
     const get = key=>mark.getAttribute(key), n=key=>Number(get(key));
     const x=key=>margin+s*n(key), y=key=>top+s*n(key);
@@ -446,34 +446,43 @@ function drawChart(page, svgText, top) {
         page.rect(x('x'),y('y'),n('width')*s,n('height')*s,get('fill')); break;
       case 'circle':
         page.dot(x('cx'),y('cy'),n('r')*s,get('fill')); break;
-      case 'text':
-        page.text(mark.textContent,x('x'),y('y'),s*n('font-size'),{
-          align:get('text-anchor')==='end'?'right':'center',bold:get('font-weight')==='700',color:get('fill')
-        }); break;
+      case 'text': {
+        const bold=get('font-weight')==='700';
+        const label={value:mark.textContent, x:x('x'), y:y('y'), size:s*n('font-size'),
+          bold, color:get('fill'), align:get('text-anchor')==='end'?'right':'center'};
+        if(bold) labels.push(label);
+        else page.text(label.value,label.x,label.y,label.size,label);
+        break;
+      }
     }
+  }
+  // Offset closely spaced value labels while retaining each label's event-day position.
+  const occupied=[];
+  if(labels.length<=48) for(const label of labels) {
+    const half=textWidth(label.value,label.size,true)/2;
+    const box={left:label.x-half,right:label.x+half,y:label.y};
+    while(occupied.some(other=>box.left<other.right+1 && box.right>other.left-1 && Math.abs(box.y-other.y)<label.size+1.8)) {
+      box.y-=label.size+2;
+    }
+    page.text(label.value,label.x,box.y,label.size,label);
+    occupied.push(box);
   }
 }
-function trajectoryPages(rows) {
-  const count=Math.ceil(rows.length/12), perPage=Math.ceil(rows.length/count);
-  const pages=[];
-  for(let start=0;start<rows.length;start+=perPage) {
-    const end=Math.min(start+perPage,rows.length);
-    const scope = end-start===1 ? 'Day '+rows[start].day : 'Days '+rows[start].day+'–'+rows[end-1].day;
-    const page=reportPage('Sales trajectory',rendered.periodLabel+'   /   '+scope);
-    page.text('Revenue in ₹ lakh   ·   Horizontal axis shows event days',margin,102,9.5,{color:muted});
-    for(const [i,color] of [blue,'#d97706'].entries()) {
-      const x=pdfPageWidth-margin-111+57*i;
-      page.rect(x,94,10,8,color); page.text(String(2025+i),x+15,102,9,{bold:true});
-    }
-    for (const [i,title] of ['Daily sales','Cumulative sales'].entries()) {
-      const top=126+215*i;
-      page.text(title,margin,top,12,{bold:true});
-      drawChart(page,chart(rows,indices(),Boolean(i),{start,end,height:203}),top+4);
-    }
-    page.text('Gaps indicate unreported days. Cumulative sales run from Day 1.',margin,551,9,{color:muted});
-    pages.push(page);
+function trajectoryPage(rows) {
+  const scope = rows.length===1 ? 'Day '+rows[0].day : 'Days '+rows[0].day+'–'+rows[rows.length-1].day;
+  const page=reportPage('Sales trajectory',scope);
+  page.text('Revenue in ₹ lakh   ·   Horizontal axis shows event days',margin,102,9.5,{color:muted});
+  for(const [i,color] of [blue,'#d97706'].entries()) {
+    const x=pdfPageWidth-margin-111+57*i;
+    page.rect(x,94,10,8,color); page.text(String(2025+i),x+15,102,9,{bold:true});
   }
-  return pages;
+  for (const [i,title] of ['Daily sales','Cumulative sales'].entries()) {
+    const top=124+212*i;
+    page.text(title,margin,top,12,{bold:true});
+    drawChart(page,chart(rows,indices(),Boolean(i),true),top+3);
+  }
+  page.text('Gaps indicate unreported days. Cumulative sales run from Day 1.',margin,551,9,{color:muted});
+  return page;
 }
 function statementPages() {
   const rows=reportRows('days'), totalRow=reportRows('dayTotal')[0];
@@ -515,7 +524,7 @@ function downloadReport() {
       timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'
     }).format(new Date());
     // Capture all content in this click handler, before any pending feed refresh.
-    const pages=[overviewPage(),...trajectoryPages(rows),...statementPages()];
+    const pages=[overviewPage(),trajectoryPage(rows),...statementPages()];
     pages.forEach((page,i)=>{
       page.rect(margin,565,bodyWidth,.7,'#c6d2e2');
       page.text('Generated '+generated+' IST   ·   Source: '+savedLabel,margin,580,8,{color:muted,maxWidth:bodyWidth-90});
